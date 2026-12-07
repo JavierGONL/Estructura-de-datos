@@ -1,5 +1,7 @@
 package ecg.modelo;
 
+import ecg.ml.estructuras.ListaEnlazada;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,6 +15,14 @@ public class RegistroECG {
     private final CabeceraECG cabecera;
     private final List<CanalECG> canales;
     private final List<AnotacionECG> anotaciones = new ArrayList<>();
+    /**
+     * Anotaciones creadas a mano por el usuario en el visor, en una lista doblemente enlazada
+     * propia ({@link ListaEnlazada}) ordenada por índice de muestra. Se guardan aparte porque su
+     * caso de uso es dar de alta y de baja elementos intercalados mientras se trabaja; se mezclan
+     * con el resto solo al consultarlas. El resto de la aplicación las ve por {@link #getAnotaciones()}
+     * como cualquier otra {@link AnotacionECG} con fuente {@link AnotacionECG#FUENTE_MANUAL}.
+     */
+    private final ListaEnlazada<AnotacionECG> anotacionesManuales = new ListaEnlazada<>();
     private final List<String> advertencias = new ArrayList<>();
     private Path origen;
 
@@ -41,9 +51,21 @@ public class RegistroECG {
 
     // ---- anotaciones ----
 
-    public synchronized List<AnotacionECG> getAnotaciones() { return new ArrayList<>(anotaciones); }
+    /** Todas las anotaciones (de archivo, detección, clasificación y manuales), ordenadas por tiempo. */
+    public synchronized List<AnotacionECG> getAnotaciones() {
+        List<AnotacionECG> todas = new ArrayList<>(anotaciones.size() + anotacionesManuales.size());
+        todas.addAll(anotaciones);
+        for (AnotacionECG a : anotacionesManuales) todas.add(a);
+        todas.sort((a, b) -> Long.compare(a.getIndiceMuestra(), b.getIndiceMuestra()));
+        return todas;
+    }
 
     public synchronized List<AnotacionECG> getAnotaciones(String fuente) {
+        if (AnotacionECG.FUENTE_MANUAL.equals(fuente)) {
+            List<AnotacionECG> manuales = new ArrayList<>(anotacionesManuales.size());
+            for (AnotacionECG a : anotacionesManuales) manuales.add(a);
+            return manuales;
+        }
         return anotaciones.stream().filter(a -> a.getFuente().equals(fuente)).collect(Collectors.toList());
     }
 
@@ -56,6 +78,24 @@ public class RegistroECG {
     public synchronized void reemplazarAnotaciones(String fuente, List<AnotacionECG> nuevas) {
         anotaciones.removeIf(a -> a.getFuente().equals(fuente));
         agregarAnotaciones(nuevas);
+    }
+
+    // ---- anotaciones manuales (lista enlazada propia, ordenada por tiempo) ----
+
+    /**
+     * Crea una anotación manual en la posición indicada y la inserta ordenada por índice de muestra
+     * en la lista enlazada. Devuelve la anotación creada (para seleccionarla en el visor).
+     */
+    public synchronized AnotacionECG agregarAnotacionManual(long indiceMuestra, String tipo, String descripcion) {
+        AnotacionECG a = new AnotacionECG(indiceMuestra, tipo, descripcion, AnotacionECG.FUENTE_MANUAL);
+        anotacionesManuales.insertarOrdenado(a, AnotacionECG::getIndiceMuestra);
+        return a;
+    }
+
+    /** Borra una anotación manual. Devuelve true si estaba y se quitó (ignora las que no son manuales). */
+    public synchronized boolean eliminarAnotacionManual(AnotacionECG anotacion) {
+        if (anotacion == null || !AnotacionECG.FUENTE_MANUAL.equals(anotacion.getFuente())) return false;
+        return anotacionesManuales.eliminar(anotacion);
     }
 
     public List<String> getAdvertencias() { return Collections.unmodifiableList(advertencias); }

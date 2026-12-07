@@ -1,5 +1,7 @@
 package ecg.procesamiento;
 
+import ecg.ml.estructuras.DynamicArray;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,6 +10,13 @@ import java.util.List;
  * filtrado paso banda (media móvil), derivada, cuadrado, integración en ventana móvil y
  * umbral adaptativo con periodo refractario y rechazo de ondas T por pendiente.
  * No incluye la búsqueda hacia atrás de latidos perdidos.
+ *
+ * <p>Las listas de picos candidatos y refinados usan la estructura propia
+ * {@link DynamicArray} (lista dinámica hecha a mano). Los buffers de señal
+ * ({@code double[]}) se mantienen como arreglos primitivos por rendimiento: se
+ * recorren muestra a muestra sobre toda la señal y el autoboxing de una lista de
+ * objetos degradaría el detector. La firma pública sigue devolviendo
+ * {@link List}&lt;{@link Long}&gt; para no afectar al resto de la aplicación.
  */
 public class DetectorPanTompkins implements DetectorQRS {
 
@@ -39,19 +48,19 @@ public class DetectorPanTompkins implements DetectorQRS {
         }
         double[] integrada = mediaMovil(energia, ventana(VENTANA_INTEGRACION, fs));
 
-        List<Integer> picos = seleccionarPicos(integrada, derivada, fs);
+        DynamicArray<Integer> picos = seleccionarPicos(integrada, derivada, fs);
 
         // Refinar la posición al máximo de |señal filtrada| alrededor del pico integrado.
         int radio = Math.max(1, (int) Math.round(RADIO_REFINADO * fs));
-        List<Integer> refinados = new ArrayList<>();
+        DynamicArray<Integer> refinados = new DynamicArray<>(picos.length());
         for (int p : picos) {
             int a = Math.max(0, p - radio), b = Math.min(n - 1, p + radio);
             int mejor = a;
             for (int i = a; i <= b; i++) if (Math.abs(filtrada[i]) > Math.abs(filtrada[mejor])) mejor = i;
             if (!refinados.isEmpty()
-                    && mejor - refinados.get(refinados.size() - 1) < (int) (REFRACTARIO * fs)) {
-                int previo = refinados.get(refinados.size() - 1);
-                if (Math.abs(filtrada[mejor]) > Math.abs(filtrada[previo])) refinados.set(refinados.size() - 1, mejor);
+                    && mejor - refinados.get(refinados.length() - 1) < (int) (REFRACTARIO * fs)) {
+                int previo = refinados.get(refinados.length() - 1);
+                if (Math.abs(filtrada[mejor]) > Math.abs(filtrada[previo])) refinados.set(refinados.length() - 1, mejor);
             } else {
                 refinados.add(mejor);
             }
@@ -60,7 +69,7 @@ public class DetectorPanTompkins implements DetectorQRS {
         return resultado;
     }
 
-    private List<Integer> seleccionarPicos(double[] mw, double[] d, double fs) {
+    private DynamicArray<Integer> seleccionarPicos(double[] mw, double[] d, double fs) {
         int n = mw.length;
         int inicial = (int) Math.min(n, Math.round(2 * fs));
         double max = 0, suma = 0;
@@ -77,7 +86,7 @@ public class DetectorPanTompkins implements DetectorQRS {
         // deslizante (antes se recalculaba con maxAbs en cada candidato, O(n·ventana)).
         double[] pendienteVentana = maxAbsVentana(d, radioPendiente);
 
-        List<Integer> picos = new ArrayList<>();
+        DynamicArray<Integer> picos = new DynamicArray<>(16);
         int ultimo = -1_000_000;
         double pendienteUltimo = 0;
 
@@ -89,7 +98,7 @@ public class DetectorPanTompkins implements DetectorQRS {
                 int distancia = i - ultimo;
                 if (distancia < refractario) {
                     if (!picos.isEmpty() && mw[i] > mw[ultimo]) {   // el mismo latido, pico mayor
-                        picos.set(picos.size() - 1, i);
+                        picos.set(picos.length() - 1, i);
                         ultimo = i;
                         pendienteUltimo = pendiente;
                     }

@@ -165,6 +165,38 @@ public class ControladorECG {
     /** Última clasificación del RF en esta sesión (para incluirla en el informe); null si no hubo. */
     public ServicioClasificacion.ResultadoClasificacion getUltimaClasificacion() { return ultimaClasificacion; }
 
+    /**
+     * Cuenta los latidos del registro por su tipo (símbolo WFDB: N, L, R, V, A, ...) usando una tabla
+     * hash propia con encadenamiento ({@link ecg.ml.estructuras.MapaHash}). Toma las anotaciones de
+     * referencia si las hay; si no, las detecciones del algoritmo; si tampoco, las manuales. Devuelve
+     * un texto ordenado por frecuencia descendente, p. ej. {@code "N=2239  V=7  A=2"}. Cadena vacía si
+     * no hay latidos anotados.
+     */
+    public String conteoTiposLatido() {
+        exigirRegistro();
+        List<AnotacionECG> fuente = registro.getAnotaciones(AnotacionECG.FUENTE_REFERENCIA);
+        if (fuente.isEmpty()) fuente = registro.getAnotaciones(AnotacionECG.FUENTE_ALGORITMO);
+        if (fuente.isEmpty()) fuente = registro.getAnotaciones(AnotacionECG.FUENTE_MANUAL);
+
+        ecg.ml.estructuras.MapaHash<String, Integer> conteo = new ecg.ml.estructuras.MapaHash<>();
+        int total = 0;
+        for (AnotacionECG a : fuente) {
+            if (!a.esLatido()) continue;
+            String tipo = (a.getTipo() == null || a.getTipo().isEmpty()) ? "?" : a.getTipo();
+            conteo.sumar(tipo, 1);
+            total++;
+        }
+        if (total == 0) return "";
+
+        // Ordenar por frecuencia descendente para mostrarlo (el mapa no garantiza orden).
+        List<String> tipos = new ArrayList<>();
+        for (String k : conteo.claves()) tipos.add(k);
+        tipos.sort((x, y) -> Integer.compare(conteo.get(y), conteo.get(x)));
+        StringBuilder sb = new StringBuilder();
+        for (String t : tipos) sb.append(t).append('=').append(conteo.get(t)).append("  ");
+        return sb.toString().trim();
+    }
+
     /** Posiciones de latido disponibles (referencia &gt; algoritmo &gt; detección nueva), ordenadas. */
     private int[] posicionesLatidos() {
         List<AnotacionECG> ref = registro.getAnotaciones(AnotacionECG.FUENTE_REFERENCIA);

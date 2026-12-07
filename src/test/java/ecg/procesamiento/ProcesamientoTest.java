@@ -11,7 +11,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -98,5 +101,63 @@ class ProcesamientoTest {
         List<Long> f = new FusionDetecciones().fusionar(List.of(a, b, c), 0.1, fs, 2);
         assertEquals(1, f.size());
         assertTrue(Math.abs(f.get(0) - 100) <= 2);
+    }
+
+    /**
+     * La fusión con grafo + Union-Find debe dar exactamente el mismo resultado que el criterio
+     * antiguo de «cortar el grupo cuando aparece un hueco mayor que la ventana». Se comprueba sobre
+     * muchos casos aleatorios de varios canales.
+     */
+    @Test
+    void fusionConGrafoEquivaleAlCortePorHueco() {
+        Random rng = new Random(123);
+        double fs = 250;
+        FusionDetecciones fusion = new FusionDetecciones();
+        for (int caso = 0; caso < 500; caso++) {
+            int canales = 2 + rng.nextInt(6);
+            List<ResultadoDeteccion> porCanal = new ArrayList<>();
+            for (int c = 0; c < canales; c++) {
+                int m = rng.nextInt(12);
+                List<Long> idx = new ArrayList<>();
+                long base = 0;
+                for (int k = 0; k < m; k++) { base += 1 + rng.nextInt(120); idx.add(base); }
+                porCanal.add(new ResultadoDeteccion(idx, fs, "x", c));
+            }
+            double ventanaS = (1 + rng.nextInt(40)) / fs;   // ventana en segundos
+            int votos = 1 + rng.nextInt(canales);
+            assertEquals(
+                    oraculoCortePorHueco(porCanal, ventanaS, fs, votos),
+                    fusion.fusionar(porCanal, ventanaS, fs, votos),
+                    "caso " + caso);
+        }
+    }
+
+    /** Reimplementación directa del criterio antiguo (corte por hueco), como oráculo del test. */
+    private static List<Long> oraculoCortePorHueco(List<ResultadoDeteccion> porCanal, double ventanaSegundos,
+                                                   double fs, int votosMinimos) {
+        List<long[]> todos = new ArrayList<>();   // [indice, canal]
+        for (ResultadoDeteccion r : porCanal) {
+            for (long i : r.getIndicesDetectados()) todos.add(new long[]{i, r.getCanalUtilizado()});
+        }
+        todos.sort(Comparator.comparingLong(c -> c[0]));
+        long ventana = Math.round(ventanaSegundos * fs);
+        List<Long> fusion = new ArrayList<>();
+        List<long[]> grupo = new ArrayList<>();
+        for (long[] c : todos) {
+            if (!grupo.isEmpty() && c[0] - grupo.get(grupo.size() - 1)[0] > ventana) {
+                cerrarOraculo(grupo, votosMinimos, fusion);
+                grupo.clear();
+            }
+            grupo.add(c);
+        }
+        cerrarOraculo(grupo, votosMinimos, fusion);
+        return fusion;
+    }
+
+    private static void cerrarOraculo(List<long[]> grupo, int votosMinimos, List<Long> salida) {
+        if (grupo.isEmpty()) return;
+        java.util.Set<Long> canales = new java.util.HashSet<>();
+        for (long[] c : grupo) canales.add(c[1]);
+        if (canales.size() >= votosMinimos) salida.add(grupo.get(grupo.size() / 2)[0]);
     }
 }

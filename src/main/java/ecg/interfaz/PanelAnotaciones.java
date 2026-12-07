@@ -29,14 +29,17 @@ public class PanelAnotaciones extends JPanel {
         JButton detectar = new JButton("Detectar QRS");
         detectar.addActionListener(e -> {
             detectar.setEnabled(false);
-            new SwingWorker<Integer, Void>() {
-                @Override protected Integer doInBackground() throws Exception {
-                    return c.analizarRegistro().getIndicesDetectados().size();
+            new SwingWorker<String, Void>() {
+                @Override protected String doInBackground() throws Exception {
+                    int n = c.analizarRegistro().getIndicesDetectados().size();
+                    String tipos = c.conteoTiposLatido();
+                    return n + " latidos detectados."
+                            + (tipos.isEmpty() ? "" : "\nReparto por tipo: " + tipos);
                 }
                 @Override protected void done() {
                     detectar.setEnabled(true);
                     try {
-                        JOptionPane.showMessageDialog(PanelAnotaciones.this, get() + " latidos detectados.");
+                        JOptionPane.showMessageDialog(PanelAnotaciones.this, get());
                     } catch (Exception ex) {
                         JOptionPane.showMessageDialog(PanelAnotaciones.this, "Error: " + ex.getCause(),
                                 "Detección", JOptionPane.ERROR_MESSAGE);

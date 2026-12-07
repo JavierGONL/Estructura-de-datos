@@ -105,8 +105,13 @@ public class PanelECGInteractivo extends PanelECG {
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     double t = tiempoEn(e.getPoint());
-                    double tol = 0.15 * configuracion.getDuracionVentana() / 10.0 + 0.05;
-                    if (!Double.isNaN(t)) gestores.anotaciones.seleccionarMasCercana(t, tol);
+                    if (Double.isNaN(t)) { cambio(); return; }
+                    if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0) {
+                        gestores.anotaciones.crearAnotacionManual(t, "M");   // Ctrl+doble clic: crear manual
+                    } else {
+                        double tol = 0.15 * configuracion.getDuracionVentana() / 10.0 + 0.05;
+                        gestores.anotaciones.seleccionarMasCercana(t, tol);
+                    }
                     cambio();
                 }
             }
@@ -143,6 +148,8 @@ public class PanelECGInteractivo extends PanelECG {
         accion("inicio", KeyEvent.VK_HOME, () -> gestores.zoom.restablecerZoom());
         accion("esc", KeyEvent.VK_ESCAPE, () -> { gestores.intervalo.limpiarSeleccion();
             gestores.anotaciones.seleccionarAnotacion(null); });
+        accion("borrar", KeyEvent.VK_DELETE, () -> gestores.anotaciones.eliminarSeleccionadaSiManual());
+        accion("borrar2", KeyEvent.VK_BACK_SPACE, () -> gestores.anotaciones.eliminarSeleccionadaSiManual());
     }
 
     private void accion(String nombre, int tecla, Runnable r) {
