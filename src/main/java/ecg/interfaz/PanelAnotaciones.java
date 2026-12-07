@@ -5,7 +5,10 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingWorker;
+import java.awt.Font;
 import java.awt.GridLayout;
 
 /** Visibilidad de anotaciones, detecciones, cuadrícula y cursor; ejecución del detector. */
@@ -84,6 +87,31 @@ public class PanelAnotaciones extends JPanel {
 
         add(referencia); add(detecciones); add(clasificacion); add(cuadricula); add(cursor);
         add(detectar); add(clasificar);
+
+        JButton derivaciones = new JButton("Parentesco de derivaciones (MST)");
+        derivaciones.setToolTipText("Árbol de expansión mínima (Kruskal) que une las derivaciones más "
+                + "parecidas; peso = 1 − |correlación| entre canales");
+        derivaciones.addActionListener(e -> {
+            derivaciones.setEnabled(false);
+            new SwingWorker<String, Void>() {
+                @Override protected String doInBackground() throws Exception { return c.arbolDerivaciones(); }
+                @Override protected void done() {
+                    derivaciones.setEnabled(true);
+                    try {
+                        JTextArea area = new JTextArea(get(), 14, 40);
+                        area.setEditable(false);
+                        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+                        JOptionPane.showMessageDialog(PanelAnotaciones.this, new JScrollPane(area),
+                                "Parentesco de derivaciones", JOptionPane.INFORMATION_MESSAGE);
+                    } catch (Exception ex) {
+                        Throwable causa = ex.getCause() != null ? ex.getCause() : ex;
+                        JOptionPane.showMessageDialog(PanelAnotaciones.this, "Error: " + causa.getMessage(),
+                                "Parentesco de derivaciones", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            }.execute();
+        });
+        add(derivaciones);
     }
 
     public void sincronizar(ecg.modelo.ConfiguracionVista cfg) {

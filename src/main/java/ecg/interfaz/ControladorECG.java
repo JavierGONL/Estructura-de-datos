@@ -216,6 +216,19 @@ public class ControladorECG {
         return pos;
     }
 
+    /**
+     * Árbol de parentesco entre las derivaciones del registro: construye el grafo de derivaciones
+     * (peso = 1 − |correlación| entre canales) y devuelve su árbol de expansión mínima (Kruskal) ya
+     * formateado como texto. Requiere al menos 2 derivaciones.
+     */
+    public String arbolDerivaciones() throws IOException {
+        exigirRegistro();
+        if (registro.getNumeroCanales() < 2) {
+            throw new IllegalStateException("El registro tiene una sola derivación: no hay parentesco que mostrar.");
+        }
+        return medir("Árbol de derivaciones (MST)", () -> ecg.ml.GrafoDerivaciones.resumen(registro));
+    }
+
     // ---------------- acciones de visualización ----------------
 
     public void seleccionarCanal(int i, boolean visible) {
