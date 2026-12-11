@@ -100,15 +100,22 @@ public class MapaHash<K, V> {
     }
 
     /**
-     * Atajo para contar: suma {@code delta} al valor entero de la clave (0 si no existía).
-     * Pensado para {@code MapaHash<K, Integer>} usado como contador.
+     * Atajo para contar: suma {@code delta} al valor entero de la clave (0 si no existía). Recorre el
+     * bucket una sola vez (busca y actualiza o inserta en la misma pasada). Pensado para
+     * {@code MapaHash<K, Integer>} usado como contador.
      */
+    @SuppressWarnings("unchecked")
     public void sumar(K clave, int delta) {
-        @SuppressWarnings("unchecked")
-        Integer actual = (Integer) (Object) get(clave);
-        @SuppressWarnings("unchecked")
-        V nuevo = (V) (Object) Integer.valueOf((actual == null ? 0 : actual) + delta);
-        put(clave, nuevo);
+        int i = indiceDe(clave, buckets.length);
+        for (Entrada e = buckets[i]; e != null; e = e.siguiente) {
+            if (igual(e.clave, clave)) {
+                e.valor = (V) (Object) Integer.valueOf(((Integer) e.valor) + delta);
+                return;
+            }
+        }
+        buckets[i] = new Entrada(clave, (V) (Object) Integer.valueOf(delta), buckets[i]);
+        tamano++;
+        if (tamano > FACTOR_CARGA_MAX * buckets.length) rehash();
     }
 
     /** Duplica la capacidad y reubica todos los pares para mantener cadenas cortas. O(n). */

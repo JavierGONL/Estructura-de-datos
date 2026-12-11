@@ -32,7 +32,7 @@ public class DynamicArray<T> implements Iterable<T> {
         if (len == capacity) {
             capacity = capacity == 0 ? 1 : capacity * 2;
             T[] new_arr = (T[]) new Object[capacity];
-            for (int i = 0; i < len; i++) new_arr[i] = array[i];
+            System.arraycopy(array, 0, new_arr, 0, len);
             array = new_arr;
         }
         array[len++] = element;
@@ -111,9 +111,7 @@ public class DynamicArray<T> implements Iterable<T> {
         if (element == null || len == 0) return;
         for (int i = 0; i < len; i++) {
             if (array[i].equals(element)) {
-                for (int j = i; j < len - 1; j++) {
-                    array[j] = array[j + 1];
-                }
+                System.arraycopy(array, i + 1, array, i, len - 1 - i);
                 array[--len] = null;   // el último elemento real estaba en len-1: se resta ANTES de usar el índice
                 i--;                   // para eliminar bien todas las coincidencias
             }
@@ -127,9 +125,7 @@ public class DynamicArray<T> implements Iterable<T> {
      */
     public void removeIdx(int index) {
         if (index < 0 || index >= len || len == 0) return;
-        for (int i = index; i < len - 1; i++) {
-            array[i] = array[i + 1];
-        }
+        System.arraycopy(array, index + 1, array, index, len - 1 - index);
         array[--len] = null;
     }
 
