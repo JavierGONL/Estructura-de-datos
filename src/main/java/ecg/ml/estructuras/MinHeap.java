@@ -101,49 +101,54 @@ public class MinHeap<T, K> {
     }
 
     // ---- internos ----
-    private boolean less(int i, int j) {
-        Entry ei = a.get(i);
-        Entry ej = a.get(j);
-        int c = comparador.compare(ei.clave, ej.clave);
-        return c < 0 || (c == 0 && ei.seq < ej.seq);
+    /** ¿La entrada {@code x} es menor que {@code y}? Empate: gana la de menor nº de inserción (FIFO). */
+    private boolean less(Entry x, Entry y) {
+        int c = comparador.compare(x.clave, y.clave);
+        return c < 0 || (c == 0 && x.seq < y.seq);
     }
 
-    private void swap(int i, int j) {
-        Entry t = a.get(i);
-        a.set(i, a.get(j));
-        a.set(j, t);
-    }
-
+    /**
+     * Sube la entrada de la posición {@code i} con el patrón de hueco: se guarda una vez la entrada
+     * que viaja y solo se desplazan los padres hacia abajo, escribiendo la entrada una sola vez al
+     * final. Evita los tres accesos por nivel del swap clásico.
+     */
     private void siftUp(int i) {
+        Entry x = a.get(i);
         while (i > 0) {
             int padre = (i - 1) / 2;
-            if (less(i, padre)) {
-                swap(i, padre);
+            Entry ep = a.get(padre);
+            if (less(x, ep)) {
+                a.set(i, ep);
                 i = padre;
             } else {
                 break;
             }
         }
+        a.set(i, x);
     }
 
+    /**
+     * Baja la entrada de la posición {@code i} con el patrón de hueco: elige en cada nivel el menor
+     * de los dos hijos y lo sube al hueco; la entrada que viaja se escribe una sola vez al final.
+     */
     private void siftDown(int i) {
         int n = a.length();
+        Entry x = a.get(i);
         while (true) {
             int izq = 2 * i + 1;
-            int der = 2 * i + 2;
-            int menor = i;
-            if (izq < n && less(izq, menor)) {
-                menor = izq;
+            if (izq >= n) break;
+            int der = izq + 1;
+            int menor = izq;
+            Entry hijo = a.get(izq);
+            if (der < n) {
+                Entry hderecho = a.get(der);
+                if (less(hderecho, hijo)) { menor = der; hijo = hderecho; }
             }
-            if (der < n && less(der, menor)) {
-                menor = der;
-            }
-            if (menor == i) {
-                break;
-            }
-            swap(i, menor);
+            if (!less(hijo, x)) break;
+            a.set(i, hijo);
             i = menor;
         }
+        a.set(i, x);
     }
 
     /** Clave interna (clave externa, -posición de llegada) para romper empates por orden de llegada. */

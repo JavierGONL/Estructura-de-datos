@@ -20,6 +20,31 @@ public class GestorAnotaciones {
 
     public void seleccionarAnotacion(AnotacionECG anotacion) { c.setAnotacionSeleccionada(anotacion); }
 
+    /**
+     * Crea una anotación manual en el instante indicado (segundos), la inserta en la lista enlazada
+     * del registro, la deja seleccionada y asegura que las anotaciones manuales estén visibles.
+     *
+     * @return la anotación creada
+     */
+    public AnotacionECG crearAnotacionManual(double tiempo, String tipo) {
+        long indice = Math.round(tiempo * registro.getFrecuenciaMuestreo());
+        AnotacionECG a = registro.agregarAnotacionManual(indice, tipo, "Anotación manual");
+        c.setMostrarAnotaciones(true);
+        c.setAnotacionSeleccionada(a);
+        return a;
+    }
+
+    /**
+     * Borra la anotación actualmente seleccionada si es manual. Devuelve true si se borró.
+     * Las anotaciones de archivo, detección o clasificación no se pueden borrar desde el visor.
+     */
+    public boolean eliminarSeleccionadaSiManual() {
+        AnotacionECG sel = c.getAnotacionSeleccionada();
+        boolean borrada = registro.eliminarAnotacionManual(sel);
+        if (borrada) c.setAnotacionSeleccionada(null);
+        return borrada;
+    }
+
     /** Selecciona la anotación visible más cercana a {@code tiempo} dentro de la tolerancia (null si no hay). */
     public AnotacionECG seleccionarMasCercana(double tiempo, double toleranciaSegundos) {
         double fs = registro.getFrecuenciaMuestreo();
