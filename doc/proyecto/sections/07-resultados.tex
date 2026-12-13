@@ -2,7 +2,7 @@
 %=====================================================================
 
 \subsection{Detección de QRS sobre MIT-BIH}
-En los 15 registros evaluados (Sección~5), la fusión por consenso de las
+En los 15 registros evaluados (Sección~\ref{sec:metodologia-exp}), la fusión por consenso de las
 dos derivaciones alcanzó $Se=P^{+}=F_1\approx 1{,}000$ frente a las
 anotaciones de referencia, con un error temporal medio inferior a una
 muestra a 360\,Hz. El número de latidos emparejados por registro varió
@@ -25,13 +25,13 @@ aparece en el registro 208 (353 latidos), donde el \emph{recall} fue
 0,448. La \emph{balanced accuracy} (media de \emph{recall} por clase)
 osciló entre 0,29 (registro 210) y 0,997 (registro 212); esta métrica
 refleja mejor que el \emph{accuracy} el desbalance severo entre clases
-(N y V concentran $>90\ porciento$ de los latidos en la mayoría de los
+(N y V concentran más del 90\,\% de los latidos en la mayoría de los
 registros).
 
 \begin{table*}[t]
 \centering\footnotesize
 \caption{Procedimiento de 15 pruebas preliminares sobre MIT-BIH (2
-derivaciones, 360\,Hz, bosque de 200 árboles). Se muestran los soportes
+derivaciones, 360\,Hz, bosque de 25 árboles). Se muestran los soportes
 por clase en la referencia, las métricas globales y el $F_1$ por clase.
 Los registros con soporte 0 en una clase no permiten calcular su
 $F_1$ (se indica con «--»).}
@@ -107,3 +107,39 @@ separado. En la plataforma Linux utilizada fue posible informar CPU de
 usuario y de sistema; en Windows las columnas de CPU aparecen como «no
 disponible» y solo se informa el heap (como en la
 Tabla~\ref{tab:tiempos}).
+
+\subsection{Validación de las estructuras de datos}
+Como las estructuras de datos de la Sección~\ref{sec:estructuras} están
+implementadas a mano, su corrección se verifica con una suite de pruebas
+automáticas (\texttt{ecg.ml.EstructurasTest} y las pruebas de fusión de
+\texttt{ecg.procesamiento}). La idea es la misma en todos los casos:
+ejecutar la misma secuencia de operaciones sobre la estructura propia y
+sobre su equivalente de \texttt{java.util} (o sobre un oráculo
+independiente) y comprobar que producen el mismo resultado. Las
+comprobaciones incluyen:
+\begin{itemize}
+  \item \texttt{DynamicArray} contra \texttt{ArrayList}, y
+        \texttt{ListaEnlazada} contra \texttt{LinkedList} (incluida la
+        inserción ordenada).
+  \item \texttt{CircularQueue} contra \texttt{ArrayDeque}, y
+        \texttt{MovingMean} contra la media directa de la ventana.
+  \item \texttt{MinHeap} contra \texttt{PriorityQueue}, y la selección
+        \texttt{topK} contra el orden total.
+  \item \texttt{MapaHash} contra \texttt{HashMap} a lo largo de 20\,000
+        operaciones con colisiones y rehash forzados.
+  \item \texttt{Grafo} y \texttt{UnionFind}: lista de adyacencia,
+        componentes conexas y equivalencia entre ambos caminos.
+  \item \texttt{Kruskal}: un MST conocido, el bosque cuando el grafo no
+        es conexo y el peso mínimo contra un oráculo de Prim sobre 300
+        grafos aleatorios.
+  \item \texttt{GrafoDerivaciones}: la correlación de Pearson en casos
+        conocidos (incluidos valores \texttt{NaN}) y que el MST une las
+        señales más parecidas.
+  \item \texttt{TreeNode}: altura, número de nodos y número de hojas.
+  \item La fusión de detecciones con grafo
+        (\texttt{fusionConGrafoEquivaleAlCortePorHueco}): 500 casos
+        aleatorios que confirman que el planteamiento con grafo y
+        Union-Find da el mismo resultado que el criterio anterior de
+        corte por hueco.
+\end{itemize}
+Todas las pruebas pasan al ejecutar \texttt{mvn test}.

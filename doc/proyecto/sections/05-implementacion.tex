@@ -36,24 +36,28 @@ Un candidato se acepta si $m_i>\theta$ y han pasado más de 0,2\,s desde el lati
 
 \subsubsection{Fusión de canales por consenso}
 
-El detector se ejecuta por derivación y los resultados se combinan por consenso (Alg.~\ref{alg:fusion}): los candidatos de todos los canales se ordenan, se agrupan cuando la distancia entre consecutivos es inferior a 0,1\,s y se aceptan los grupos con al menos $\lceil n/2\rceil$ canales distintos, usando la mediana como posición del latido. A partir de los latidos se calculan los intervalos $RR_i=(n_{i+1}-n_i)/f_s$, la frecuencia instantánea $FC_i=60/RR_i$ y las medidas SDNN y RMSSD.
+El detector se ejecuta por derivación y los resultados se combinan por consenso (Alg.~\ref{alg:fusion}) planteando el reagrupamiento como las \textbf{componentes conexas de un grafo}: cada detección (índice, canal) es un vértice y se une con una arista a toda detección que caiga dentro de la ventana $w=0{,}1$\,s. Las componentes se obtienen con \texttt{UnionFind} y se aceptan las que reúnen al menos $\lceil n/2\rceil$ canales distintos, usando la mediana del grupo como posición del latido. El detalle de las estructuras implicadas se da más adelante en esta sección. A partir de los latidos se calculan los intervalos $RR_i=(n_{i+1}-n_i)/f_s$, la frecuencia instantánea $FC_i=60/RR_i$ y las medidas SDNN y RMSSD.
 
 \begin{algorithm}[H]
 \small
-\caption{Fusión de detecciones por consenso}
+\caption{Fusión de detecciones por consenso (grafo + Union-Find)}
 \label{alg:fusion}
 \begin{algorithmic}[1]
 \Require detecciones por canal, ventana $w$, votos mínimos $v$
 \Ensure lista de latidos fusionados
 \State $C\leftarrow$ todos los pares (índice, canal), ordenados por índice
-\State $g\leftarrow\emptyset$
-\ForAll{$c\in C$}
-  \If{$g\neq\emptyset$ \textbf{y} $c.\mathrm{indice}-\mathrm{ultimo}(g).\mathrm{indice}>w f_s$}
-    \State cerrar($g$); $g\leftarrow\emptyset$
-  \EndIf
-  \State añadir $c$ a $g$
+\State crear grafo $G$ con un vértice por cada detección de $C$
+\For{$i\leftarrow 1$ \textbf{to} $|C|$}
+  \For{$j\leftarrow i{+}1$ \textbf{while} $C_j.\mathrm{indice}-C_i.\mathrm{indice}\le w f_s$}
+    \State agregar arista $(i,j)$ a $G$
+  \EndFor
 \EndFor
-\State cerrar($g$) \Comment{acepta si canales distintos $\ge v$; guarda la mediana}
+\State $\mathit{uf}\leftarrow\textsc{UnionFind}(|C|)$
+\ForAll{arista $(u,v)\in G$} $\mathit{uf}.\textsc{union}(u,v)$ \EndFor
+\State agrupar los vértices por su representante $\mathit{uf}.\textsc{find}(\cdot)$ en un \texttt{MapaHash}
+\ForAll{componente $g$}
+  \State \textbf{si} canales distintos en $g\ge v$ \textbf{entonces} emitir la mediana de $g$
+\EndFor
 \end{algorithmic}
 \end{algorithm}
 
@@ -187,7 +191,9 @@ Tolerancia de validación $\tau$ & 0,15\,s & \texttt{Validador\-Deteccion} \\
 \label{tab:parametros}
 \end{table}
 
-El dataset de entrenamiento (DS1, 22 registros de MIT-BIH) se construye leyendo los WFDB con \texttt{Datos.construir} y se cachea en texto (\texttt{DSV1}) para no releerlos en cada arranque; el bosque entrenado se serializa en formato \texttt{RFV1} (recorrido en preorden, una línea por nodo) mediante \texttt{BosqueSimple.guardar}/\texttt{cargar}, lo que permite reutilizarlo sin re-entrenar. Las estructuras auxiliares (\texttt{DynamicArray}, \texttt{CircularQueue}, \texttt{MovingMean}, \texttt{MinHeap}) están implementadas a mano en \texttt{ecg.ml.estructuras}, sin depender de las colecciones de \texttt{java.util} para el núcleo del algoritmo.
+El dataset de entrenamiento (DS1, 22 registros de MIT-BIH) se construye leyendo los WFDB con \texttt{Datos.construir} y se cachea en texto (\texttt{DSV1}) para no releerlos en cada arranque; el bosque entrenado se serializa en formato \texttt{RFV1} (recorrido en preorden, una línea por nodo) mediante \texttt{BosqueSimple.guardar}/\texttt{cargar}, lo que permite reutilizarlo sin re-entrenar. Las estructuras de datos del proyecto(detalladas en la Sección~\ref{sec:estructuras}) están implementadas a mano en \texttt{ecg.ml.estructuras}, sin depender de las colecciones de \texttt{java.util} para el núcleo del algoritmo.
+
+La fusión de detecciones multicanal (Alg.~\ref{alg:fusion}) se apoya en tres de esas estructuras trabajando juntas. Como el ECG se detecta canal por canal, el mismo latido aparece varias veces en posiciones casi iguales, y reagruparlas equivale a hallar las \textbf{componentes conexas} de un grafo: cada detección (canal, índice de muestra) es un vértice, y una arista une toda detección a las que caen dentro de la ventana temporal. El \textbf{\texttt{Grafo}} (lista de adyacencia) modela la cercanía, \textbf{\texttt{UnionFind}} colapsa lo conectado en componentes --- con unión por rango y compresión de caminos, casi $O(1)$ amortizado por operación --- y un \textbf{\texttt{MapaHash}} reúne los índices de cada componente por su representante; de cada componente con suficientes canales distintos (consenso) se toma el índice mediano como posición del latido. Una prueba de 500 casos aleatorios (\texttt{fusionConGrafoEquivaleAlCortePorHueco}) confirma que este planteamiento con grafo da el mismo resultado que el criterio anterior de corte por hueco.
 
 % =====================================================================
 % Referencias sugeridas (añádelas a tu .bib o a la bibliografía)
@@ -229,6 +235,15 @@ El informe PDF (Apache PDFBox~\cite{pdfbox}) contiene la información de la ejec
 \caption{Visor interactivo: selección dinámica de derivaciones, controles de distribución, marcas, navegación temporal, zoom y lectura del cursor (tiempo, muestra, derivación y amplitud).}
 \label{fig:gui}
 \end{figure}
+
+\subsection{Parentesco entre derivaciones (MST con Kruskal)}
+Sobre un registro multicanal se construye el \textbf{grafo de derivaciones} (\texttt{ecg.ml.GrafoDerivaciones}): cada derivación es un vértice y entre cada par hay una arista cuyo peso es la \textbf{disimilitud} de sus señales,
+\begin{equation}
+w(i,j)=1-\bigl|\,r_{ij}\,\bigr|,
+\end{equation}
+donde $r_{ij}$ es la correlación de Pearson entre las dos derivaciones, calculada solo sobre las posiciones en que ambas son válidas (se ignoran las muestras \texttt{NaN}); si una señal es constante o no hay al menos dos muestras comunes se toma $r_{ij}=0$. Dos derivaciones casi idénticas tienen $|r_{ij}|\approx 1$ y por tanto peso $\approx 0$ (muy ``cerca''), mientras que dos que no se parecen quedan con peso cercano a 1.
+
+Sobre ese grafo ponderado y completo se calcula el \textbf{árbol de expansión mínima} (MST) con el algoritmo de Kruskal (\texttt{ecg.ml.estructuras.Kruskal}): se ordenan todas las aristas de menor a mayor peso y se recorren en ese orden, aceptando cada una solo si sus extremos aún no están conectados (en caso contrario cerraría un ciclo y se descarta). La comprobación ``¿ya están conectados?'' es exactamente \texttt{UnionFind.conectados}, de modo que Kruskal reúne tres piezas propias: \texttt{Grafo} (de donde salen las aristas), un orden por peso y \texttt{UnionFind} para evitar ciclos. El recorrido para al reunir $V-1$ aristas; si el grafo no es conexo devuelve un bosque de expansión mínima (un árbol por componente). El resultado es el \emph{esqueleto de parentesco} de las derivaciones: enlaza primero las más parecidas y descarta las conexiones redundantes, lo que ayuda a ver qué canales aportan información repetida. \texttt{GrafoDerivaciones.resumen(registro)} imprime ese árbol, arista por arista, en el orden en que Kruskal las aceptó junto con el peso total.
 
 
 

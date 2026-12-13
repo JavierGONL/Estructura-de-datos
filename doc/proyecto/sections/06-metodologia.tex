@@ -1,4 +1,5 @@
 \section{Metodología experimental}
+\label{sec:metodologia-exp}
 %=====================================================================
 
 \textbf{Datos.} Se emplearon los repositorios públicos de PhysioNet
@@ -9,7 +10,7 @@ para validar la lectura de registros de 12 derivaciones con metadatos
 heterogéneos. La partición de evaluación sigue la propuesta de de Chazal
 et al.~\cite{dechazal2004} (DS1/DS2 por registro). Los registros de
 MIT-BIH se leyeron directamente de los archivos \texttt{.hea}/\texttt{.dat}/\texttt{.atr}
-con el lector WFDB descrito en la Sección~2; los de PTBDB y PTB-XL se
+con el lector WFDB descrito en la Sección~\ref{sec:estado-arte}; los de PTBDB y PTB-XL se
 usaron para comprobar la conversión de unidades, la ganancia por canal y
 el número variable de derivaciones. Adicionalmente, el generador
 sintético incluido en el proyecto permitió verificar la cadena completa
@@ -62,7 +63,8 @@ rendimiento descrito en la Sección~\ref{sec:rend}.
 %declarada en el \texttt{pom.xml} (solo difiere la creación de las
 %fuentes).
 
-\textbf{Pruebas automáticas.} 31 pruebas JUnit~5 cubren la lectura
+\textbf{Pruebas automáticas.} 71 pruebas JUnit~5 cubren las estructuras
+de datos propias (Sección~\ref{sec:estructuras}), la lectura
 (cabeceras, formatos 16/212/8/24/32 con vectores construidos a mano,
 conversión de unidades, anotaciones con SKIP, \emph{checksum}, ausencia
 de ganancia), el procesamiento (detección, fusión, validación, RR/FC),

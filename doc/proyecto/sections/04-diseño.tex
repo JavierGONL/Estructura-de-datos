@@ -1,24 +1,39 @@
-\section{Diseño y arquitectura de la solucion}
+\section{Diseño y arquitectura de la solución}
 \label{sec:diseño}
 
-\subsection{Orden del proyecto del proyecto}
-Dentro de la carpeta src disponible junto con este documento se encuentra la carpeta main, que contiene la carpeta java que a su vez contiene la carpeta ecg, dentro de esta se encuentra los aspectos relevantes de nuestro algoritmo:
+\subsection{Orden de archivos dentro del proyecto}
+Dentro de la carpeta src disponible junto con este documento se encuentra la carpeta main, que contiene la carpeta java, que a su vez contiene la carpeta ecg; dentro de esta se encuentran los aspectos relevantes de nuestro algoritmo:
 \begin{itemize}
-    \item \textbf{exportacion:} Contiene los archivos necesarios para convertir los resultados graficos obtenidos a formato PNG, incluye soporte para canales seleccionados y de la vista exacta actual.
-    \item \textbf{interfaz:} Contiene todos los archivos que definen la forma del programa y su interaccion con el usuario
-    \item \textbf{lectura:} Dentro de esta carpeta se encuentra el conjunto de programas que hacen posible la lectura de los archivos del ECG.
-    \item \textbf{ml:} Dentro de la carpeta se encuentran los archivos pertenencientes al Random forest junto con algunos ejemplos y las estructuras implementadas para el proyecto (Dynarray,Cqueue, heaps, etc) un readme con una explicacion, esto se hace con el fin de comprender esta estructura que a diferencia de las demas usadas es de especial complejidad.
-    \item \textbf{modelo:} Contiene el codigo encargado de entre otras tareas dar los resultados, identificar las anotaciones, etc.
-    \item \textbf{procesamiento:} Como su nombre indica dentro de esta carpeta se encuentran los diferentes archivos que permiten al codigo procesar la informacion obtenida de los registros y las prediccions.
-    \item \textbf{rendimiento:} Los archivos dentro permiten el funcionamiento adecuado de la pestaña de rendimiento dentro del programa.
-    \item \textbf{utilidades:} Contiene funciones usadas para facilitar el desarrollo del algoritmo en otras secciones del codigo.
-    \item \textbf{Main.java:} Archivo principal del programa, es en donde sucede todo el loop principal de operacion.
+    \item \textbf{exportacion:} contiene los archivos necesarios para convertir los resultados gráficos obtenidos a formato PNG; incluye soporte para canales seleccionados y de la vista exacta actual.
+    \item \textbf{interfaz:} contiene todos los archivos que definen la forma del programa y su interacción con el usuario.
+    \item \textbf{lectura:} dentro de esta carpeta se encuentra el conjunto de programas que hacen posible la lectura de los archivos del ECG.
+    \item \textbf{ml:} dentro de la carpeta se encuentran los archivos pertenecientes al Random Forest junto con algunos ejemplos y las estructuras implementadas para el proyecto (DynamicArray, CircularQueue, heaps, etc.) y un readme con una explicación; esto se hace con el fin de comprender esta estructura que, a diferencia de las demás usadas, es de especial complejidad.
+    \item \textbf{modelo:} contiene el código encargado de, entre otras tareas, dar los resultados, identificar las anotaciones, etc.
+    \item \textbf{procesamiento:} como su nombre indica, dentro de esta carpeta se encuentran los diferentes archivos que permiten al código procesar la información obtenida de los registros y las predicciones.
+    \item \textbf{rendimiento:} los archivos dentro permiten el funcionamiento adecuado de la pestaña de rendimiento dentro del programa.
+    \item \textbf{utilidades:} contiene funciones usadas para facilitar el desarrollo del algoritmo en otras secciones del código.
+    \item \textbf{Main.java:} archivo principal del programa; es en donde sucede todo el bucle principal de operación.
 \end{itemize}
 
-\subsection{Loop basico de la implementacion}
-Inicialmente el programa realiza una comprobacion inicial con la carpeta test presente al mismo nivel de la carpeta main, hecho esto usa las diferentes subcarpetas explicadas anteriormente para componer el programa y ser capaz de manejar archivos de ECG.
-\subsection{Futuros aspectos a implementar}
-Tomando en cuenta lo alcanzado en esta segunda etapa de la implementacion y como se avanzo hasta llegar a un resultado bastante considerable el grupo esta a la espera de los temas del tercer corte de forma que se pueda valorar mas estructuras para implementacion o determinar el resultado actual como suficientemente adecuado.
+\subsection{Bucle básico de la implementación}
+Inicialmente el programa realiza una comprobación inicial con la carpeta test presente al mismo nivel de la carpeta main; hecho esto, usa las diferentes subcarpetas explicadas anteriormente para componer el programa y ser capaz de manejar archivos de ECG.
+\subsection{Estructuras utilizadas}
+\label{sec:estructuras}
+Todas las estructuras de datos están implementadas a mano en el paquete \texttt{ecg.ml.estructuras} (\texttt{src/main/java/ecg/ml/estructuras/}), sin usar las colecciones de \texttt{java.util} para su funcionamiento interno. Cada una se prueba en \texttt{ecg.ml.EstructurasTest} comparándola contra la colección estándar equivalente (la misma secuencia de operaciones debe producir el mismo resultado). A continuación se listan las diez estructuras y dónde se emplean en el proyecto:
+
+\begin{itemize}
+  \item \textbf{Lista dinámica (\texttt{DynamicArray}):} listas de picos en Pan-Tompkins; acumular latidos en \texttt{Datos}; adyacencia del grafo. Costo: acceso por índice $O(1)$, inserción al final $O(1)$ amortizado.
+  \item \textbf{Lista enlazada (\texttt{ListaEnlazada}):} anotaciones manuales del visor, ordenadas por tiempo. Costo: insertar/borrar un nodo localizado $O(1)$, búsqueda $O(n)$.
+  \item \textbf{Cola circular (\texttt{CircularQueue}):} ventana de los últimos $k$ intervalos RR. Costo: encolar/desencolar $O(1)$.
+  \item \textbf{Media móvil (\texttt{MovingMean}):} media de los últimos 10 RR al extraer características. Costo: actualización $O(1)$.
+  \item \textbf{Montículo (\texttt{MinHeap}):} selección de los $k$ latidos más sospechosos (\texttt{topK}). Costo: insertar/extraer el mínimo $O(\log n)$; \texttt{topK} $O(n\log k)$.
+  \item \textbf{Árbol binario (\texttt{TreeNode}):} árbol de decisión del Random Forest. Costo: recorrer de la raíz a una hoja $O(h)$, con $h$ la altura del árbol.
+  \item \textbf{Tabla hash (\texttt{MapaHash}):} conteo de latidos por tipo; agrupar componentes en la fusión. Costo: inserción y búsqueda $O(1)$ en promedio (rehash a factor de carga 0,75).
+  \item \textbf{Grafo (\texttt{Grafo}):} detecciones cercanas en el tiempo; grafo de derivaciones. Costo: agregar arista $O(1)$; recorrer los vecinos de un vértice $O(\text{grado})$.
+  \item \textbf{Conjuntos disjuntos (\texttt{UnionFind}):} componentes conexas del grafo de detecciones $=$ latidos. Costo: \texttt{union}/\texttt{find} casi $O(1)$ amortizado (unión por rango y compresión de caminos).
+  \item \textbf{MST (\texttt{Kruskal}):} parentesco entre derivaciones del ECG. Costo: $O(E\log E)$, dominado por el ordenamiento de las aristas.
+\end{itemize}
+La explicación completa de cada estructura (detalles de implementación, invariantes y casos de uso) está en el documento \texttt{doc/ESTRUCTURAS\_DE\_DATOS.md} del repositorio.
 \subsection{Arquitectura}
 %=====================================================================
 La aplicación se organiza en tres subsistemas (lectura y procesamiento, visualización y exportación, evaluación de rendimiento) soportados por ocho paquetes (Fig.~\ref{fig:arq}). La Tabla~\ref{tab:codigo} resume su tamaño.
@@ -63,19 +78,19 @@ La aplicación se organiza en tres subsistemas (lectura y procesamiento, visuali
 \toprule
 Paquete & Archivos & Líneas \\
 \midrule
-\texttt{modelo}        & 9  & 441 \\
-\texttt{lectura}       & 13 & 762 \\
-\texttt{procesamiento} & 9  & 488 \\
-\texttt{visualizacion} & 15 & 921 \\
-\texttt{exportacion}   & 8  & 313 \\
-\texttt{rendimiento}   & 9  & 975 \\
-\texttt{interfaz}      & 12 & 1\,193 \\
-\texttt{utilidades}    & 6  & 257 \\
-\texttt{ml}   & 8  & 1\,040 \\
-\texttt{Estructuras}   & 5  & 651 \\
-\texttt{Main}          & 1  & 95 \\
+\texttt{modelo}        & 9  & 358 \\
+\texttt{lectura}       & 13 & 588 \\
+\texttt{procesamiento} & 9  & 391 \\
+\texttt{visualizacion} & 15 & 850 \\
+\texttt{exportacion}   & 8  & 240 \\
+\texttt{rendimiento}   & 9  & 800 \\
+\texttt{interfaz}      & 13 & 1\,413 \\
+\texttt{utilidades}    & 6  & 193 \\
+\texttt{ml}   & 11 & 1\,003 \\
+\texttt{Estructuras}   & 10 & 786 \\
+\texttt{Main}          & 1  & 74 \\
 \midrule
-Total (código)         & 82 & 7\,136 \\
+Total (código)         & 104 & 6\,696 \\
 \bottomrule
 \end{tabular}
 \end{table}
